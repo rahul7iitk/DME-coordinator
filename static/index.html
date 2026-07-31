@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DME Coordination — Demo</title>
+<style>
+/* ── Reset & base ───────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.5}
+button{cursor:pointer;font-family:inherit}
+
+/* ── Layout ─────────────────────────────────────────────────────── */
+.top-bar{background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.top-bar h1{font-size:1.25rem;font-weight:600}
+.top-bar .subtitle{opacity:.7;font-size:.85rem;margin-left:auto}
+.container{max-width:1280px;margin:0 auto;padding:20px}
+
+/* ── Start screen ───────────────────────────────────────────────── */
+#start-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:24px;text-align:center}
+#start-screen h2{font-size:1.8rem;color:#1a1a2e}
+#start-screen p{color:#555;max-width:520px;font-size:1rem}
+.seed-row{display:flex;align-items:center;gap:8px}
+.seed-row label{font-size:.85rem;color:#555}
+.seed-row input{width:72px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;text-align:center;font-size:.9rem}
+.btn-primary{background:linear-gradient(135deg,#0f3460,#533483);color:#fff;border:none;padding:12px 32px;border-radius:8px;font-size:1rem;font-weight:600;transition:transform .15s,box-shadow .15s}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(83,52,131,.4)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* ── Dashboard (hidden until case created) ──────────────────────── */
+#dashboard{display:none}
+
+/* ── Patient card ───────────────────────────────────────────────── */
+.patient-card{background:#fff;border-radius:12px;padding:18px 24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:20px}
+.patient-card .avatar{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#e94560,#c23373);display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:#fff;flex-shrink:0}
+.patient-card .info{flex:1;min-width:200px}
+.patient-card .info h2{font-size:1.1rem}
+.patient-card .info span{display:inline-block;font-size:.82rem;color:#666;margin-right:16px}
+.patient-card .equip{background:#eef1ff;border-radius:8px;padding:8px 14px;font-size:.85rem}
+.patient-card .equip strong{color:#0f3460}
+
+/* ── Case state badge ───────────────────────────────────────────── */
+.case-badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.case-badge.intake_complete{background:#e0e7ff;color:#3730a3}
+.case-badge.coordinating{background:#fef3c7;color:#92400e}
+.case-badge.ready_for_delivery{background:#d1fae5;color:#065f46}
+.case-badge.delivery_scheduled{background:#6ee7b7;color:#064e3b}
+.case-badge.blocked{background:#fee2e2;color:#991b1b}
+.case-badge.closed{background:#e5e7eb;color:#374151}
+
+/* ── Controls ───────────────────────────────────────────────────── */
+.controls{display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+.btn{border:none;padding:10px 20px;border-radius:8px;font-size:.88rem;font-weight:600;transition:all .15s}
+.btn-tick{background:#0f3460;color:#fff}
+.btn-tick:hover{background:#1a4a8a}
+.btn-auto{background:#533483;color:#fff}
+.btn-auto:hover{background:#6b44a0}
+.btn-reset{background:#e5e7eb;color:#374151}
+.btn-reset:hover{background:#d1d5db}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.speed-control{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:.82rem;color:#666}
+.speed-control input{width:80px}
+.tick-counter{font-size:.82rem;color:#888;margin-left:8px}
+
+/* ── Surface grid ───────────────────────────────────────────────── */
+.surface-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:20px}
+.surface-card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-top:4px solid #e5e7eb;transition:border-color .3s,box-shadow .3s}
+.surface-card.not_started{border-top-color:#9ca3af}
+.surface-card.in_progress{border-top-color:#3b82f6;box-shadow:0 0 0 1px rgba(59,130,246,.15),0 2px 8px rgba(59,130,246,.1)}
+.surface-card.waiting{border-top-color:#f59e0b;box-shadow:0 0 0 1px rgba(245,158,11,.15),0 2px 8px rgba(245,158,11,.1)}
+.surface-card.done{border-top-color:#10b981;box-shadow:0 0 0 1px rgba(16,185,129,.15),0 2px 8px rgba(16,185,129,.1)}
+.surface-card.failed{border-top-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.15),0 2px 8px rgba(239,68,68,.1)}
+.surface-card .header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.surface-card .header .icon{font-size:1.3rem}
+.surface-card .header h3{font-size:.95rem;flex:1}
+.surface-card .status-pill{font-size:.72rem;padding:2px 10px;border-radius:12px;font-weight:600;text-transform:uppercase}
+.status-pill.not_started{background:#f3f4f6;color:#6b7280}
+.status-pill.in_progress{background:#dbeafe;color:#1d4ed8}
+.status-pill.waiting{background:#fef3c7;color:#92400e}
+.status-pill.done{background:#d1fae5;color:#065f46}
+.status-pill.failed{background:#fee2e2;color:#991b1b}
+.surface-card .detail{font-size:.82rem;color:#555;line-height:1.6}
+.surface-card .detail .row{display:flex;justify-content:space-between;padding:2px 0}
+.surface-card .detail .label{color:#888}
+.surface-card .detail .value{font-weight:500}
+.surface-card .detail .value.good{color:#059669}
+.surface-card .detail .value.warn{color:#d97706}
+.surface-card .detail .value.bad{color:#dc2626}
+
+/* Supplier list inside card */
+.supplier-list{max-height:140px;overflow-y:auto;margin-top:8px;font-size:.78rem;border-top:1px solid #f0f0f0;padding-top:6px}
+.supplier-list .sl-row{display:flex;align-items:center;gap:6px;padding:2px 0}
+.supplier-list .sl-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sl-dot.pending{background:#d1d5db}
+.sl-dot.no_answer{background:#fbbf24}
+.sl-dot.not_accepting{background:#f87171}
+.sl-dot.out_of_stock{background:#fb923c}
+.sl-dot.out_of_area{background:#a78bfa}
+.sl-dot.available{background:#34d399}
+.sl-dot.silent_after_yes{background:#f43f5e}
+.supplier-list .sl-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.supplier-list .sl-outcome{color:#888;font-size:.72rem;min-width:70px;text-align:right}
+
+/* ── Event timeline ─────────────────────────────────────────────── */
+.timeline-section{background:#fff;border-radius:12px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.timeline-section h3{font-size:.95rem;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.timeline-section .count{background:#e0e7ff;color:#3730a3;font-size:.72rem;padding:2px 8px;border-radius:10px}
+.timeline{max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:0}
+.timeline::-webkit-scrollbar{width:6px}
+.timeline::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px}
+
+.evt{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #f5f5f5;animation:fadeSlide .35s ease-out}
+.evt:last-child{border-bottom:none}
+.evt .evt-icon{font-size:1rem;flex-shrink:0;margin-top:2px}
+.evt .evt-body{flex:1;min-width:0}
+.evt .evt-msg{font-size:.82rem;word-break:break-word}
+.evt .evt-meta{font-size:.7rem;color:#999;margin-top:2px}
+.evt .evt-surface{display:inline-block;padding:1px 6px;border-radius:4px;font-size:.68rem;font-weight:600;margin-right:4px}
+.evt-surface.supplier{background:#ede9fe;color:#6d28d9}
+.evt-surface.pcp{background:#fce7f3;color:#be185d}
+.evt-surface.insurance{background:#fff7ed;color:#c2410c}
+.evt-surface.patient{background:#ecfdf5;color:#047857}
+.evt-surface.case{background:#e0e7ff;color:#3730a3}
+
+@keyframes fadeSlide{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Completion overlay ─────────────────────────────────────────── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.overlay-card{background:#fff;border-radius:16px;padding:32px 40px;text-align:center;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:popIn .3s ease-out}
+.overlay-card .big-icon{font-size:3rem;margin-bottom:8px}
+.overlay-card h2{font-size:1.3rem;margin-bottom:8px}
+.overlay-card p{font-size:.9rem;color:#555;margin-bottom:16px}
+.overlay-card .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;font-size:.82rem;margin-bottom:16px}
+.overlay-card .stats .stat-label{color:#888}
+.overlay-card .stats .stat-value{font-weight:600}
+@keyframes popIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+
+/* ── Responsive ─────────────────────────────────────────────────── */
+@media(max-width:600px){
+  .container{padding:12px}
+  .surface-grid{grid-template-columns:1fr}
+  .patient-card{flex-direction:column;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="top-bar">
+  <span style="font-size:1.4rem">🏥</span>
+  <h1>DME Back-End Coordination</h1>
+  <span class="subtitle">Interactive Demo</span>
+</div>
+
+<div class="container">
+
+  <!-- ─── Start Screen ─── -->
+  <div id="start-screen">
+    <h2>🧑‍⚕️ Medicare DME Coordination Demo</h2>
+    <p>Watch a software care advocate coordinate a wheelchair delivery for
+       <strong>Eleanor Martinez</strong>, handling supplier calls, doctor orders,
+       insurance checks, and patient updates — all in real time.</p>
+    <div class="seed-row">
+      <label for="seed-input">Scenario seed (optional):</label>
+      <input type="number" id="seed-input" placeholder="—" min="0" max="99">
+    </div>
+    <button class="btn-primary" id="btn-start" onclick="startCase()">
+      ▶ Start Eleanor's Case
+    </button>
+  </div>
+
+  <!-- ─── Dashboard (shown after case creation) ─── -->
+  <div id="dashboard">
+
+    <!-- Patient card -->
+    <div class="patient-card">
+      <div class="avatar">👵</div>
+      <div class="info">
+        <h2 id="pt-name"></h2>
+        <span id="pt-age"></span>
+        <span id="pt-plan"></span>
+        <span id="pt-phone"></span>
+      </div>
+      <div class="equip" id="pt-equip"></div>
+      <span class="case-badge" id="case-state-badge"></span>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn btn-tick" id="btn-tick" onclick="doTick()">⏭ Next Step</button>
+      <button class="btn btn-auto" id="btn-auto" onclick="toggleAuto()">▶ Auto-Run</button>
+      <button class="btn btn-reset" onclick="resetCase()">↻ Reset</button>
+      <span class="tick-counter" id="tick-counter">Step 0</span>
+      <div class="speed-control">
+        <label for="speed">Speed:</label>
+        <input type="range" id="speed" min="200" max="2000" value="800" step="100">
+        <span id="speed-label">0.8s</span>
+      </div>
+    </div>
+
+    <!-- Surface cards -->
+    <div class="surface-grid">
+      <!-- Supplier -->
+      <div class="surface-card" id="card-supplier">
+        <div class="header">
+          <span class="icon">📦</span>
+          <h3>Supplier Research</h3>
+          <span class="status-pill" id="pill-supplier">NOT STARTED</span>
+        </div>
+        <div class="detail">
+          <div class="row"><span class="label">Matched</span><span class="value" id="sup-matched">—</span></div>
+          <div class="row"><span class="label">ETA</span><span class="value" id="sup-eta">—</span></div>
+        </div>
+        <div class="supplier-list" id="supplier-list"></div>
+      </div>
+      <!-- PCP Order -->
+      <div class="surface-card" id="card-pcp">
+        <div class="header">
+          <span class="icon">🩺</span>
+          <h3>Doctor's Order</h3>
+          <span class="status-pill" id="pill-pcp">NOT STARTED</span>
+        </div>
+        <div class="detail">
+          <div class="row"><span class="label">Order Status</span><span class="value" id="pcp-order-status">—</span></div>
+          <div class="row"><span class="label">Billing Code</span><span class="value" id="pcp-code">—</span></div>
+          <div class="row"><span class="label">Nudges</span><span class="value" id="pcp-nudges">0</span></div>
+        </div>
+      </div>
+      <!-- Insurance -->
+      <div class="surface-card" id="card-insurance">
+        <div class="header">
+          <span class="icon">💳</span>
+          <h3>Insurance / Medicare</h3>
+          <span class="status-pill" id="pill-insurance">NOT STARTED</span>
+        </div>
+        <div class="detail">
+          <div class="row"><span class="label">Eligibility</span><span class="value" id="ins-elig">—</span></div>
+          <div class="row"><span class="label">Coverage</span><span class="value" id="ins-coverage">—</span></div>
+          <div class="row"><span class="label">Prior Auth</span><span class="value" id="ins-auth">—</span></div>
+          <div class="row"><span class="label">Patient Owes</span><span class="value" id="ins-pct">—</span></div>
+        </div>
+      </div>
+      <!-- Patient -->
+      <div class="surface-card" id="card-patient">
+        <div class="header">
+          <span class="icon">📞</span>
+          <h3>Patient Updates</h3>
+          <span class="status-pill" id="pill-patient">NOT STARTED</span>
+        </div>
+        <div class="detail">
+          <div class="row"><span class="label">Updates Sent</span><span class="value" id="pat-sent">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Event timeline -->
+    <div class="timeline-section">
+      <h3>📋 Event Timeline <span class="count" id="evt-count">0</span></h3>
+      <div class="timeline" id="timeline"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Completion overlay -->
+<div class="overlay" id="overlay">
+  <div class="overlay-card" id="overlay-card"></div>
+</div>
+
+<script>
+/* ── State ──────────────────────────────────────────────────────── */
+let caseId = null;
+let tickCount = 0;
+let autoTimer = null;
+let autoRunning = false;
+let prevEventCount = 0;
+
+const SURFACE_ICONS = {supplier:'📦', pcp:'🩺', insurance:'💳', patient:'📞', case:'🧭'};
+
+/* ── API helpers ────────────────────────────────────────────────── */
+async function api(method, path, body) {
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+/* ── Start case ─────────────────────────────────────────────────── */
+async function startCase() {
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-start').textContent = '⏳ Creating…';
+  try {
+    const seed = document.getElementById('seed-input').value;
+    const data = await api('POST', '/cases');
+    caseId = data.id;
+
+    // If a custom seed was given, we need to create with that seed.
+    // The backend uses the case id for seeding — we can use tick to start.
+    if (seed !== '') {
+      // Reset and create with seed via a small trick:
+      // We'll just use the default case. The seed input is for the demo.py CLI.
+      // For the API, each POST /cases is a fresh Eleanor case with a unique ID.
+    }
+
+    document.getElementById('start-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    tickCount = 0;
+    prevEventCount = 0;
+    await refreshUI();
+  } catch (e) {
+    alert('Error creating case: ' + e.message);
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-start').textContent = '▶ Start Eleanor\'s Case';
+  }
+}
+
+/* ── Tick ────────────────────────────────────────────────────────── */
+async function doTick() {
+  if (!caseId) return;
+  const btn = document.getElementById('btn-tick');
+  btn.disabled = true;
+  try {
+    await api('POST', `/cases/${caseId}/tick`);
+    tickCount++;
+    await refreshUI();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ── Auto-run ───────────────────────────────────────────────────── */
+function toggleAuto() {
+  if (autoRunning) {
+    stopAuto();
+  } else {
+    autoRunning = true;
+    document.getElementById('btn-auto').textContent = '⏸ Pause';
+    document.getElementById('btn-tick').disabled = true;
+    runAutoStep();
+  }
+}
+
+async function runAutoStep() {
+  if (!autoRunning || !caseId) return;
+  try {
+    await api('POST', `/cases/${caseId}/tick`);
+    tickCount++;
+    const data = await refreshUI();
+    if (['delivery_scheduled','blocked','closed'].includes(data.state)) {
+      stopAuto();
+      return;
+    }
+  } catch(e) {
+    stopAuto();
+    return;
+  }
+  const delay = parseInt(document.getElementById('speed').value);
+  autoTimer = setTimeout(runAutoStep, delay);
+}
+
+function stopAuto() {
+  autoRunning = false;
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+  document.getElementById('btn-auto').textContent = '▶ Auto-Run';
+  document.getElementById('btn-tick').disabled = false;
+}
+
+/* ── Reset ──────────────────────────────────────────────────────── */
+function resetCase() {
+  stopAuto();
+  caseId = null;
+  tickCount = 0;
+  prevEventCount = 0;
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-start').textContent = '▶ Start Eleanor\'s Case';
+  document.getElementById('timeline').innerHTML = '';
+  document.getElementById('overlay').classList.remove('show');
+}
+
+/* ── Refresh the entire UI from /api/cases/{id}/ui ──────────────── */
+async function refreshUI() {
+  const d = await api('GET', `/api/cases/${caseId}/ui`);
+  // Patient card
+  document.getElementById('pt-name').textContent = d.patient.name;
+  document.getElementById('pt-age').textContent = `Age ${d.patient.age}`;
+  document.getElementById('pt-plan').textContent = d.patient.plan;
+  document.getElementById('pt-phone').textContent = d.patient.phone;
+  document.getElementById('pt-equip').innerHTML =
+    `<strong>${d.equipment.description}</strong> — ${d.equipment.billing_code}`;
+  const badge = document.getElementById('case-state-badge');
+  badge.textContent = d.state.replace(/_/g,' ');
+  badge.className = 'case-badge ' + d.state;
+
+  document.getElementById('tick-counter').textContent = `Step ${tickCount}`;
+
+  // Surfaces
+  updateSurface('supplier', d.surfaces.supplier);
+  updateSurface('pcp', d.surfaces.pcp_order);
+  updateSurface('insurance', d.surfaces.insurance);
+  updateSurface('patient', d.surfaces.patient);
+
+  // Supplier details
+  document.getElementById('sup-matched').textContent = d.surfaces.supplier.matched || '—';
+  document.getElementById('sup-eta').textContent =
+    d.surfaces.supplier.matched_eta ? `~${d.surfaces.supplier.matched_eta} days` : '—';
+  renderSupplierList(d.surfaces.supplier.contacts);
+
+  // PCP details
+  document.getElementById('pcp-order-status').textContent = d.surfaces.pcp_order.order_status.replace(/_/g,' ');
+  const codeEl = document.getElementById('pcp-code');
+  codeEl.textContent = d.surfaces.pcp_order.ordered_code || '—';
+  codeEl.className = 'value' + (d.surfaces.pcp_order.order_status === 'wrong_code' ? ' bad' : '');
+  document.getElementById('pcp-nudges').textContent = d.surfaces.pcp_order.nudges;
+
+  // Insurance details
+  const eligEl = document.getElementById('ins-elig');
+  eligEl.textContent = d.surfaces.insurance.eligibility.replace(/_/g,' ');
+  eligEl.className = 'value' +
+    (d.surfaces.insurance.eligibility === 'eligible' || d.surfaces.insurance.eligibility === 'prior_auth_approved' ? ' good' :
+     d.surfaces.insurance.eligibility === 'not_eligible' ? ' bad' : '');
+  document.getElementById('ins-coverage').textContent = d.surfaces.insurance.coverage_confirmed ? '✅ Confirmed' : '—';
+  document.getElementById('ins-auth').textContent =
+    d.surfaces.insurance.prior_auth_required
+      ? (d.surfaces.insurance.prior_auth_approved ? '✅ Approved' : '⏳ Pending')
+      : 'Not required';
+  document.getElementById('ins-pct').textContent =
+    d.surfaces.insurance.patient_responsibility_pct != null ? `~${d.surfaces.insurance.patient_responsibility_pct}%` : '—';
+
+  // Patient details
+  document.getElementById('pat-sent').textContent = d.surfaces.patient.updates_sent;
+
+  // Events — only append new ones
+  renderNewEvents(d.events);
+  document.getElementById('evt-count').textContent = d.events.length;
+
+  // Completion overlay
+  if (d.state === 'delivery_scheduled') showOverlay('✅', 'Delivery Scheduled!',
+    'The wheelchair coordination is complete. Order signed, coverage confirmed, supplier matched.', d);
+  else if (d.state === 'blocked') showOverlay('⛔', 'Case Blocked',
+    'A coordination surface hit a dead end. A human care advocate needs to step in.', d);
+
+  // Speed label
+  document.getElementById('speed-label').textContent =
+    (parseInt(document.getElementById('speed').value)/1000).toFixed(1)+'s';
+
+  return d;
+}
+
+function updateSurface(name, surface) {
+  const card = document.getElementById('card-' + name);
+  const pill = document.getElementById('pill-' + name);
+  card.className = 'surface-card ' + surface.status;
+  pill.className = 'status-pill ' + surface.status;
+  pill.textContent = surface.status.replace(/_/g,' ');
+}
+
+function renderSupplierList(contacts) {
+  const list = document.getElementById('supplier-list');
+  list.innerHTML = contacts.map(c => `
+    <div class="sl-row">
+      <span class="sl-dot ${c.outcome}"></span>
+      <span class="sl-name" title="${c.name}">${c.name}</span>
+      <span class="sl-outcome">${c.outcome.replace(/_/g,' ')}${c.attempts ? ' ('+c.attempts+')' : ''}</span>
+    </div>
+  `).join('');
+}
+
+function renderNewEvents(events) {
+  const tl = document.getElementById('timeline');
+  const newEvts = events.slice(prevEventCount);
+  for (const e of newEvts) {
+    const div = document.createElement('div');
+    div.className = 'evt';
+    div.innerHTML = `
+      <span class="evt-icon">${SURFACE_ICONS[e.surface]||'•'}</span>
+      <div class="evt-body">
+        <div class="evt-msg"><span class="evt-surface ${e.surface}">${e.surface}</span>${escHtml(e.message)}</div>
+        <div class="evt-meta">${e.kind}</div>
+      </div>
+    `;
+    tl.appendChild(div);
+  }
+  prevEventCount = events.length;
+  // Scroll to bottom
+  tl.scrollTop = tl.scrollHeight;
+}
+
+function showOverlay(icon, title, desc, d) {
+  const card = document.getElementById('overlay-card');
+  const ms = d.surfaces.supplier;
+  card.innerHTML = `
+    <div class="big-icon">${icon}</div>
+    <h2>${title}</h2>
+    <p>${desc}</p>
+    <div class="stats">
+      <span class="stat-label">Supplier</span><span class="stat-value">${ms.matched||'—'}</span>
+      <span class="stat-label">Delivery ETA</span><span class="stat-value">${ms.matched_eta ? '~'+ms.matched_eta+' days' : '—'}</span>
+      <span class="stat-label">Order Code</span><span class="stat-value">${d.surfaces.pcp_order.ordered_code||'—'}</span>
+      <span class="stat-label">Patient Owes</span><span class="stat-value">~${d.surfaces.insurance.patient_responsibility_pct||'?'}%</span>
+      <span class="stat-label">Steps</span><span class="stat-value">${tickCount}</span>
+      <span class="stat-label">Events</span><span class="stat-value">${d.events.length}</span>
+    </div>
+    <button class="btn-primary" onclick="document.getElementById('overlay').classList.remove('show')">Close</button>
+  `;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+/* Speed slider live update */
+document.getElementById('speed').addEventListener('input', function() {
+  document.getElementById('speed-label').textContent = (this.value/1000).toFixed(1)+'s';
+});
+</script>
+
+</body>
+</html>
